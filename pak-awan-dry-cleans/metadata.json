@@ -1,0 +1,6 @@
+{
+  "name": "PAK AWAN DRY CLEANS",
+  "description": "Professional dry cleaning, steam pressing, and laundry service in Wah Model Town Phase 2, Wah Cantt, Pakistan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
