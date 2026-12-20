@@ -35,6 +35,12 @@ export default function AdminDashboard() {
   const [password, setPassword] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeSection, setActiveSection] = useState<'overview'|'orders'|'customers'|'services'|'reports'>('overview');
+  const [customers, setCustomers] = useState<{id:string;full_name:string;phone:string;created_at:string}[]>([]);
+  const [showOrderForm, setShowOrderForm] = useState(false);
+  const [showCustomerForm, setShowCustomerForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [orderForm, setOrderForm] = useState({order_number:'',customer_name:'',phone:'',total_amount:'',status:'received' as Order['status']});
+  const [customerForm, setCustomerForm] = useState({full_name:'',phone:''});
   const [loading, setLoading] = useState(true);
   const [loginLoading, setLoginLoading] = useState(false);
   const [error, setError] = useState('');
@@ -67,6 +73,10 @@ export default function AdminDashboard() {
       else setOrders((data ?? []) as Order[]);
     };
     loadOrders();
+    supabase.from('customers').select('id,full_name,phone,created_at').order('created_at',{ascending:false}).then(({data,error:customerError})=>{
+      if(!active) return;
+      if(customerError) setError(customerError.message); else setCustomers(data ?? []);
+    });
     return () => { active = false; };
   }, [session]);
 
@@ -93,6 +103,32 @@ export default function AdminDashboard() {
     const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
     if (loginError) setError(loginError.message);
     setLoginLoading(false);
+  };
+
+  const handleCreateOrder = async (event: FormEvent) => {
+    event.preventDefault(); if(!supabase) return;
+    setSaving(true); setError('');
+    const {data,error:insertError}=await supabase.from('orders').insert({
+      order_number:orderForm.order_number.trim(), customer_name:orderForm.customer_name.trim(),
+      phone:orderForm.phone.trim(), total_amount:Number(orderForm.total_amount), status:orderForm.status
+    }).select('id,order_number,customer_name,phone,total_amount,status,created_at').single();
+    if(insertError) setError(insertError.message);
+    else {setOrders(prev=>[data as Order,...prev]);setOrderForm({order_number:'',customer_name:'',phone:'',total_amount:'',status:'received'});setShowOrderForm(false);}
+    setSaving(false);
+  };
+  const handleCreateCustomer = async (event: FormEvent) => {
+    event.preventDefault(); if(!supabase) return;
+    setSaving(true); setError('');
+    const {data,error:insertError}=await supabase.from('customers').insert({full_name:customerForm.full_name.trim(),phone:customerForm.phone.trim()}).select('id,full_name,phone,created_at').single();
+    if(insertError) setError(insertError.message);
+    else {setCustomers(prev=>[data,...prev]);setCustomerForm({full_name:'',phone:''});setShowCustomerForm(false);}
+    setSaving(false);
+  };
+  const handleStatusChange = async (id:string,status:Order['status']) => {
+    if(!supabase) return;
+    const {error:updateError}=await supabase.from('orders').update({status}).eq('id',id);
+    if(updateError) setError(updateError.message);
+    else setOrders(prev=>prev.map(order=>order.id===id?{...order,status}:order));
   };
 
   const handleLogout = async () => {
@@ -159,10 +195,12 @@ export default function AdminDashboard() {
       {mobileNav && <button className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMobileNav(false)} aria-label="Close navigation overlay" />}
       <main className="lg:pl-64">
         <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-slate-200/80 bg-white/90 px-5 backdrop-blur-xl sm:px-8">
-          <div className="flex items-center gap-3"><button className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu /></button><div><p className="text-xs text-slate-500">PAK AWAN / WORKSPACE</p><h1 className="text-lg font-bold text-slate-900">Dashboard overview</h1></div></div>
+          <div className="flex items-center gap-3"><button className="lg:hidden" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu /></button><div><p className="text-xs text-slate-500">PAK AWAN / WORKSPACE</p><h1 className="text-lg font-bold text-slate-900">{({overview:'Dashboard overview',orders:'Orders',customers:'Customers',services:'Services & pricing',reports:'Reports'})[activeSection]}</h1></div></div>
           <div className="flex items-center gap-3"><span className="hidden text-sm text-slate-500 sm:block">{new Date().toLocaleDateString('en-PK',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><button className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 text-slate-600"><Bell size={18} /></button></div>
         </header>
         <div className="mx-auto max-w-7xl p-5 sm:p-8">
+          {error && <div className="mb-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
+          {activeSection === 'overview' && <>
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold text-blue-700">Business snapshot</p><h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">Good to see you.</h2><p className="mt-1 text-sm text-slate-500">Here’s what’s happening at your shop.</p></div><div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600">Live database</div></div>
           {error && <div className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div>}
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -177,6 +215,27 @@ export default function AdminDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-5 sm:px-6"><div><h3 className="font-bold text-slate-900">Recent orders</h3><p className="mt-1 text-xs text-slate-500">Latest activity from your order register</p></div><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search orders…" className="w-52 rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-blue-500"/></div></div>
             {orders.length === 0 ? <div className="px-6 py-16 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-500"><Shirt /></div><h4 className="mt-4 font-semibold text-slate-900">No orders yet</h4><p className="mt-1 text-sm text-slate-500">Once your database is connected and orders are added, they’ll appear here.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th className="px-6 py-4">Order</th><th className="px-6 py-4">Customer</th><th className="px-6 py-4">Phone</th><th className="px-6 py-4">Date</th><th className="px-6 py-4">Amount</th><th className="px-6 py-4">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{filteredOrders.map(order=><tr key={order.id} className="hover:bg-slate-50/70"><td className="px-6 py-4 font-semibold text-slate-900">{order.order_number}</td><td className="px-6 py-4">{order.customer_name}</td><td className="px-6 py-4 text-slate-500">{order.phone}</td><td className="px-6 py-4 text-slate-500">{new Date(order.created_at).toLocaleDateString('en-PK')}</td><td className="px-6 py-4 font-semibold">{money(order.total_amount)}</td><td className="px-6 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusStyles[order.status]}`}>{order.status}</span></td></tr>)}</tbody></table></div>}
           </section>
+          </>}
+          {activeSection === 'orders' && <section className="rounded-2xl border bg-white p-5 shadow-sm">
+            <div className="mb-4 flex justify-between gap-3"><div><h2 className="font-bold">Orders</h2><p className="text-xs text-slate-500">Create orders and change order status.</p></div><button onClick={()=>setShowOrderForm(v=>!v)} className="rounded-xl bg-[#0b4c83] px-4 py-2 text-sm font-semibold text-white">{showOrderForm?'Close':'＋ New order'}</button></div>
+            {showOrderForm && <form onSubmit={handleCreateOrder} className="mb-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+              <input required placeholder="Order number" value={orderForm.order_number} onChange={e=>setOrderForm({...orderForm,order_number:e.target.value})} className="rounded-lg border p-3 text-sm"/>
+              <input required placeholder="Customer name" value={orderForm.customer_name} onChange={e=>setOrderForm({...orderForm,customer_name:e.target.value})} className="rounded-lg border p-3 text-sm"/>
+              <input required placeholder="Phone" value={orderForm.phone} onChange={e=>setOrderForm({...orderForm,phone:e.target.value})} className="rounded-lg border p-3 text-sm"/>
+              <input required type="number" min="0" step="1" placeholder="Amount (PKR)" value={orderForm.total_amount} onChange={e=>setOrderForm({...orderForm,total_amount:e.target.value})} className="rounded-lg border p-3 text-sm"/>
+              <select value={orderForm.status} onChange={e=>setOrderForm({...orderForm,status:e.target.value as Order['status']})} className="rounded-lg border p-3 text-sm"><option value="received">Received</option><option value="processing">Processing</option><option value="ready">Ready</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option></select>
+              <button disabled={saving} className="rounded-lg bg-emerald-600 p-3 text-sm font-semibold text-white">{saving?'Saving…':'Save order'}</button>
+            </form>}
+            <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Order</th><th className="p-3">Customer</th><th className="p-3">Phone</th><th className="p-3">Amount</th><th className="p-3">Status</th></tr></thead><tbody className="divide-y">{filteredOrders.map(o=><tr key={o.id}><td className="p-3 font-semibold">{o.order_number}</td><td className="p-3">{o.customer_name}</td><td className="p-3">{o.phone}</td><td className="p-3">{money(Number(o.total_amount))}</td><td className="p-3"><select value={o.status} onChange={e=>handleStatusChange(o.id,e.target.value as Order['status'])} className="rounded border p-2 text-xs"><option value="received">Received</option><option value="processing">Processing</option><option value="ready">Ready</option><option value="delivered">Delivered</option><option value="cancelled">Cancelled</option></select></td></tr>)}</tbody></table></div>
+            {orders.length===0 && <p className="py-8 text-center text-sm text-slate-500">No orders yet.</p>}
+          </section>}
+          {activeSection === 'customers' && <section className="rounded-2xl border bg-white p-5 shadow-sm">
+            <div className="mb-4 flex justify-between gap-3"><div><h2 className="font-bold">Customers</h2><p className="text-xs text-slate-500">Add and view customers.</p></div><button onClick={()=>setShowCustomerForm(v=>!v)} className="rounded-xl bg-[#0b4c83] px-4 py-2 text-sm font-semibold text-white">{showCustomerForm?'Close':'＋ Add customer'}</button></div>
+            {showCustomerForm && <form onSubmit={handleCreateCustomer} className="mb-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-3"><input required placeholder="Full name" value={customerForm.full_name} onChange={e=>setCustomerForm({...customerForm,full_name:e.target.value})} className="rounded-lg border p-3 text-sm"/><input required placeholder="Phone" value={customerForm.phone} onChange={e=>setCustomerForm({...customerForm,phone:e.target.value})} className="rounded-lg border p-3 text-sm"/><button disabled={saving} className="rounded-lg bg-emerald-600 p-3 text-sm font-semibold text-white">{saving?'Saving…':'Save customer'}</button></form>}
+            {customers.length===0?<p className="py-8 text-center text-sm text-slate-500">No customers yet.</p>:<div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase"><tr><th className="p-3">Name</th><th className="p-3">Phone</th><th className="p-3">Added</th></tr></thead><tbody className="divide-y">{customers.map(c=><tr key={c.id}><td className="p-3 font-semibold">{c.full_name}</td><td className="p-3">{c.phone}</td><td className="p-3">{new Date(c.created_at).toLocaleDateString('en-PK')}</td></tr>)}</tbody></table></div>}
+          </section>}
+          {activeSection === 'services' && <section className="rounded-2xl border bg-white p-6"><h2 className="font-bold">Services & pricing</h2><p className="mt-2 text-sm text-slate-500">Service management needs a services table in Supabase. We will add this next.</p></section>}
+          {activeSection === 'reports' && <section className="grid gap-4 sm:grid-cols-3"><div className="rounded-2xl border bg-white p-5"><p className="text-sm text-slate-500">Orders</p><p className="mt-2 text-2xl font-bold">{orders.length}</p></div><div className="rounded-2xl border bg-white p-5"><p className="text-sm text-slate-500">Recorded revenue</p><p className="mt-2 text-2xl font-bold">{money(revenue)}</p></div><div className="rounded-2xl border bg-white p-5"><p className="text-sm text-slate-500">Pending</p><p className="mt-2 text-2xl font-bold">{pending}</p></div></section>}
           <p className="mt-6 text-center text-xs text-slate-400">PAK AWAN DRY CLEANS · Private Manager Portal</p>
         </div>
       </main>
