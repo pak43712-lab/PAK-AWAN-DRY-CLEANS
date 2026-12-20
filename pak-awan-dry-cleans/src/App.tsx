@@ -1,8 +1,3 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState } from 'react';
 import { AboutSection } from './components/AboutSection';
 import { ContactSection } from './components/ContactSection';
@@ -16,9 +11,14 @@ import { ProcessSection } from './components/ProcessSection';
 import { ServicesSection } from './components/ServicesSection';
 import { TestimonialsSection } from './components/TestimonialsSection';
 import { WhyChooseUsSection } from './components/WhyChooseUsSection';
+import AdminDashboard from './components/AdminDashboard';
 
 export default function App() {
   const [inquirySubject, setInquirySubject] = useState('');
+
+  if (window.location.pathname.startsWith('/admin')) {
+    return <AdminDashboard />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-[#1D2939]">
