@@ -34,6 +34,7 @@ export default function AdminDashboard() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
+  const [activeSection, setActiveSection] = useState<'overview'|'orders'|'customers'|'services'|'reports'>('overview');
   const [loading, setLoading] = useState(true);
   const [loginLoading, setLoginLoading] = useState(false);
   const [error, setError] = useState('');
@@ -144,11 +145,11 @@ export default function AdminDashboard() {
         </div>
         <nav className="flex-1 space-y-2 px-4 py-6">
           <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">Workspace</p>
-          <div className="flex items-center gap-3 rounded-xl bg-blue-500/20 px-3 py-3 text-sm font-semibold text-white"><LayoutDashboard size={18} /> Overview</div>
-          <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300"><ClipboardList size={18} /> Orders</div>
-          <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300"><Users size={18} /> Customers</div>
-          <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300"><Package size={18} /> Services & pricing</div>
-          <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-300"><Activity size={18} /> Reports</div>
+          <button onClick={() => setActiveSection('overview')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${activeSection === 'overview' ? 'bg-blue-500/20 font-semibold text-white' : 'text-slate-300 hover:bg-white/10'}`}><LayoutDashboard size={18} /> Overview</button>
+          <button onClick={() => setActiveSection('orders')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${activeSection === 'orders' ? 'bg-blue-500/20 font-semibold text-white' : 'text-slate-300 hover:bg-white/10'}`}><ClipboardList size={18} /> Orders</button>
+          <button onClick={() => setActiveSection('customers')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${activeSection === 'customers' ? 'bg-blue-500/20 font-semibold text-white' : 'text-slate-300 hover:bg-white/10'}`}><Users size={18} /> Customers</button>
+          <button onClick={() => setActiveSection('services')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${activeSection === 'services' ? 'bg-blue-500/20 font-semibold text-white' : 'text-slate-300 hover:bg-white/10'}`}><Package size={18} /> Services & pricing</button>
+          <button onClick={() => setActiveSection('reports')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm ${activeSection === 'reports' ? 'bg-blue-500/20 font-semibold text-white' : 'text-slate-300 hover:bg-white/10'}`}><Activity size={18} /> Reports</button>
         </nav>
         <div className="border-t border-white/10 p-4">
           <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3"><div className="grid h-9 w-9 place-items-center rounded-full bg-blue-400/20 text-sm font-bold">{session.user.email?.[0]?.toUpperCase()}</div><div className="min-w-0"><p className="truncate text-xs font-semibold">{session.user.email}</p><p className="text-[10px] text-slate-400">Manager</p></div></div>
